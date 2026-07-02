@@ -14,9 +14,17 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import type { GitProvider } from "@/lib/providerInstructions";
+import {
+  getAliasExample,
+  getLabelExample,
+  getProviderLabel,
+  getRemoteExample,
+} from "@/lib/providers";
 import { copyToClipboard } from "@/lib/utils";
 import type { CreateKeyRequest, KeyAlgorithm, SetupStatus, SshKey } from "@/types";
 import { ProviderKeyInstructions } from "@/components/keys/ProviderKeyInstructions";
+import { ProviderPicker } from "@/components/setup/ProviderPicker";
 import { SetupStepCard } from "@/components/setup/SetupStepCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,6 +37,7 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
+  const [setupProvider, setSetupProvider] = useState<GitProvider>("github");
   const [keyLabel, setKeyLabel] = useState("github-personal");
   const [keyFilename, setKeyFilename] = useState("id_ed25519_gitkey");
   const [keyComment, setKeyComment] = useState("");
@@ -36,6 +45,9 @@ export function DashboardPage() {
   const [profileName, setProfileName] = useState("Personal");
   const [profileEmail, setProfileEmail] = useState("");
   const [selectedKeyId, setSelectedKeyId] = useState("");
+
+  const hostLabel = getProviderLabel(setupProvider);
+  const aliasExample = getAliasExample(setupProvider);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -61,6 +73,22 @@ export function DashboardPage() {
     void refresh();
   }, [refresh]);
 
+  async function suggestFilename(label: string) {
+    if (!label.trim()) return;
+    try {
+      setKeyFilename(await api.suggestSshKeyFilename(label));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function handleProviderChange(provider: GitProvider) {
+    setSetupProvider(provider);
+    const label = getAliasExample(provider);
+    setKeyLabel(label);
+    void suggestFilename(label);
+  }
+
   async function runStep(action: () => Promise<void>) {
     setBusy(true);
     try {
@@ -79,7 +107,7 @@ export function DashboardPage() {
       passphrase: null,
       algorithm: "ed25519" as KeyAlgorithm,
       confirm_overwrite: false,
-      target_service: "github",
+      target_service: setupProvider,
     };
     try {
       await api.createSshKey(request);
@@ -90,21 +118,12 @@ export function DashboardPage() {
     }
   }
 
-  async function suggestFilename(label: string) {
-    if (!label.trim()) return;
-    try {
-      setKeyFilename(await api.suggestSshKeyFilename(label));
-    } catch {
-      /* ignore */
-    }
-  }
-
   async function createProfile() {
     try {
-      const alias = await api.suggestProfileAlias("github", "personal", profileName);
+      const alias = await api.suggestProfileAlias(setupProvider, "personal", profileName);
       await api.createProfile({
         display_name: profileName,
-        provider: "github",
+        provider: setupProvider,
         identity_type: "personal",
         ssh_key_id: selectedKeyId || keys[0]?.id || null,
         ssh_host_alias: alias,
@@ -126,7 +145,7 @@ export function DashboardPage() {
       await api.loadProfileKey(profileId);
       toast.success("Key loaded into agent");
       const result = await api.runProfileSshTest(profileId, false);
-      if (result.status === "success") toast.success("GitHub connection test passed");
+      if (result.status === "success") toast.success(`${hostLabel} connection test passed`);
       else toast.error(result.summary);
       await refresh();
     } catch (e) {
@@ -158,13 +177,17 @@ export function DashboardPage() {
   if (!status) return null;
 
   const progress = Math.round((status.steps_complete / status.steps_total) * 100);
+  const remoteExample = getRemoteExample(
+    setupProvider,
+    status.primary_profile_alias ?? aliasExample,
+  );
 
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
         icon={PartyPopper}
         title="Get started"
-        description="New to SSH keys? Follow these six steps in order. When you're done, git push should just work — no terminal commands needed."
+        description="New to SSH keys? Follow these six steps in order. Works with GitHub, GitLab, Bitbucket, and other Git hosts."
         action={
           <Button variant="outline" onClick={() => void refresh()} disabled={loading || busy}>
             <RefreshCw className="h-4 w-4" />
@@ -173,10 +196,16 @@ export function DashboardPage() {
         }
       />
 
-      <div className="mb-6">
+      <div className="mb-6 space-y-4">
+        <FormField
+          label="Git host"
+          hint="Pick where you push code. Steps below will show instructions for this host."
+        >
+          <ProviderPicker value={setupProvider} onChange={handleProviderChange} disabled={busy} />
+        </FormField>
         <InfoCallout variant="tip" title="What is this setup?">
-          Gitkey helps your computer prove who you are to GitHub. You create a key pair (private +
-          public), add the public key to GitHub, then tell Git which key to use.
+          Gitkey helps your computer prove who you are to {hostLabel}. You create a key pair
+          (private + public), add the public key to your Git host, then tell Git which key to use.
         </InfoCallout>
       </div>
 
@@ -189,7 +218,7 @@ export function DashboardPage() {
               <p className="mt-1 text-sm leading-relaxed">
                 Open your project folder in a terminal and run{" "}
                 <code>git push -u origin main</code>. Your remote can look like{" "}
-                <code>git@{status.primary_profile_alias ?? "github-personal"}:user/repo.git</code>.
+                <code>{remoteExample}</code>.
               </p>
             </div>
           </CardContent>
@@ -252,7 +281,7 @@ export function DashboardPage() {
           <div className="space-y-3">
             <FormField
               label="Label"
-              hint="A friendly name you'll see in Gitkey — e.g. “GitHub personal”."
+              hint={`A friendly name you'll see in Gitkey — e.g. “${getLabelExample(setupProvider)}”.`}
             >
               <Input
                 value={keyLabel}
@@ -260,7 +289,7 @@ export function DashboardPage() {
                   setKeyLabel(e.target.value);
                   void suggestFilename(e.target.value);
                 }}
-                placeholder="github-personal"
+                placeholder={aliasExample}
               />
             </FormField>
             <FormField
@@ -271,7 +300,7 @@ export function DashboardPage() {
             </FormField>
             <FormField
               label="Email"
-              hint="Usually your GitHub email. It's stored as a comment inside the key file."
+              hint={`Usually your ${hostLabel} email. It's stored as a comment inside the key file.`}
             >
               <Input
                 value={keyComment}
@@ -290,8 +319,8 @@ export function DashboardPage() {
           step={3}
           icon={Upload}
           tone="emerald"
-          title="Add public key to GitHub"
-          description="Copy your public key and paste it into GitHub's SSH settings. Never upload the private key."
+          title={`Add public key to ${hostLabel}`}
+          description={`Copy your public key and paste it into ${hostLabel}'s SSH settings. Never upload the private key.`}
           done={status.github_key_added}
           active={status.has_ssh_key && !status.github_key_added}
         >
@@ -300,17 +329,17 @@ export function DashboardPage() {
               <Copy className="h-4 w-4" />
               Copy public key
             </Button>
-            <ProviderKeyInstructions provider="github" compact />
+            <ProviderKeyInstructions provider={setupProvider} compact />
             <Button
               disabled={busy}
               onClick={() =>
                 void runStep(async () => {
                   await api.markGithubKeyAdded(true);
-                  toast.success("Marked as added to GitHub");
+                  toast.success(`Marked as added to ${hostLabel}`);
                 })
               }
             >
-              I&apos;ve added it to GitHub
+              I&apos;ve added it to {hostLabel}
             </Button>
           </div>
         </SetupStepCard>
@@ -320,7 +349,7 @@ export function DashboardPage() {
           icon={UserRound}
           tone="indigo"
           title="Create a Git identity profile"
-          description="A profile links your key to a short name like github-personal so SSH knows which key to use."
+          description={`A profile links your key to a short name like ${aliasExample} so SSH knows which key to use.`}
           done={status.has_profile}
           active={status.github_key_added && !status.has_profile}
         >
@@ -330,7 +359,7 @@ export function DashboardPage() {
             </FormField>
             <FormField
               label="Git email"
-              hint="Shown in your commits. Use the same email as your GitHub account if possible."
+              hint={`Shown in your commits. Use the same email as your ${hostLabel} account if possible.`}
             >
               <Input
                 value={profileEmail}
@@ -360,14 +389,14 @@ export function DashboardPage() {
           step={5}
           icon={Terminal}
           tone="amber"
-          title="Load key and test GitHub"
-          description="Load your private key into the agent, then check that GitHub recognizes you."
+          title={`Load key and test ${hostLabel}`}
+          description={`Load your private key into the agent, then check that ${hostLabel} recognizes you.`}
           done={status.profile_key_loaded && status.profile_test_passed}
           active={status.has_profile && !(status.profile_key_loaded && status.profile_test_passed)}
         >
           <InfoCallout variant="info">
-            This loads your key into the SSH agent and runs a quick hello to GitHub. If it passes,
-            your key is working.
+            This loads your key into the SSH agent and runs a quick connection test to {hostLabel}.
+            If it passes, your key is working.
           </InfoCallout>
           <Button className="mt-3" disabled={busy || !status.has_profile} onClick={() => void loadAndTest()}>
             <Terminal className="h-4 w-4" />

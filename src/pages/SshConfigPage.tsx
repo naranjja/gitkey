@@ -132,7 +132,7 @@ export function SshConfigPage() {
       {hosts.length === 0 && !loading ? (
         <EmptyState
           title="No Host entries"
-          description="Create a Git identity alias like github-personal that points to the right key."
+          description="Create a Git identity alias (e.g. gitlab-personal or github-work) that points to the right key."
           action={<Button onClick={() => setDialogOpen(true)}>Add host alias</Button>}
         />
       ) : (
@@ -185,7 +185,7 @@ export function SshConfigPage() {
           <DialogHeader>
             <DialogTitle>Git identity alias</DialogTitle>
             <DialogDescription>
-              Example: github-personal → github.com with a specific IdentityFile.
+              Example: gitlab-personal → gitlab.com with a specific IdentityFile.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">

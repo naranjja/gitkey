@@ -7,7 +7,7 @@ use crate::services::key_detect::scan_ssh_folder;
 use crate::services::paths::{app_data_dir, fix_ssh_permissions, resolve_tool, ssh_dir};
 use crate::services::process::tool_version;
 use crate::services::profile_store::{list_profiles, update_test_result};
-use crate::services::ssh_test::test_connection;
+use crate::services::ssh_test::{test_connection, test_connection_with_hostname};
 
 #[tauri::command]
 pub fn run_ssh_test(request: SshTestRequest) -> AppResult<DiagnosticResult> {
@@ -17,7 +17,11 @@ pub fn run_ssh_test(request: SshTestRequest) -> AppResult<DiagnosticResult> {
 #[tauri::command]
 pub fn run_profile_ssh_test(profile_id: String, verbose: bool) -> AppResult<DiagnosticResult> {
     let profile = crate::services::profile_store::get_profile(&profile_id)?;
-    let result = test_connection(&profile.ssh_host_alias, verbose)?;
+    let result = test_connection_with_hostname(
+        &profile.ssh_host_alias,
+        Some(&profile.hostname),
+        verbose,
+    )?;
     let status = if result.status == crate::models::diagnostic::DiagnosticStatus::Success {
         TestStatus::Success
     } else {

@@ -2,7 +2,7 @@ use crate::error::{AppError, AppResult};
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-const ALLOWED_TOOLS: &[&str] = &["ssh", "ssh-add", "ssh-keygen", "git"];
+const ALLOWED_TOOLS: &[&str] = &["ssh", "ssh-add", "ssh-keygen", "ssh-keyscan", "git"];
 
 pub fn ssh_dir() -> AppResult<PathBuf> {
     let home = dirs::home_dir().ok_or_else(|| AppError::msg("Could not resolve home directory"))?;

@@ -1,49 +1,136 @@
-# Gitkey
+<div align="center">
 
-Local-first cross-platform Git Identity Manager built with Tauri v2, Rust, React, TypeScript, Tailwind CSS, and shadcn-style UI components.
+# 🔑 Gitkey
 
-## Features (MVP)
+**A friendly desktop app for SSH keys, Git identities, and painless `git push`**
 
-- Scan `~/.ssh` and list keys with fingerprints (private key contents hidden by default)
-- Create ed25519 / RSA 4096 key pairs via `ssh-keygen`
-- SSH agent status, load/unload keys
-- Parse and edit `~/.ssh/config` with managed Gitkey blocks and timestamped backups
-- Inspect Git repos, preview and apply remote URL / local `user.name` / `user.email` changes
-- SSH connection tests (`ssh -T`) with classified results
-- Identity profiles linking keys, Host aliases, agent actions, tests, and repo apply
+Local-first · Cross-platform · Built with Tauri v2 + Rust + React
 
-## Prerequisites
+<br />
 
-- [Node.js](https://nodejs.org/) 20+
-- [pnpm](https://pnpm.io/)
-- [Rust](https://www.rust-lang.org/tools/install)
-- [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS
-- OpenSSH (`ssh`, `ssh-add`, `ssh-keygen`) and `git` on PATH
+![Gitkey Profiles page — manage GitHub, GitLab, and other Git identities](./public/screenshot.png)
 
-## Development
+*Profiles page — manage GitHub, GitLab, and other Git identities side by side*
+
+<br />
+
+🚀 **Get started in minutes** — no terminal wizardry required  
+🔐 **Your private keys stay on your machine** — never uploaded  
+🌐 **Works with GitHub, GitLab, Bitbucket & more**
+
+</div>
+
+---
+
+## ✨ What is Gitkey?
+
+Gitkey helps you manage the stuff that makes Git over SSH work:
+
+- 🔑 **SSH keys** in `~/.ssh`
+- 🛡️ **SSH agent** — see what's loaded, load/unload keys
+- 👤 **Profiles** — link a key to a host alias like `github-personal` or `gitlab-work`
+- 📦 **Repositories** — point a local repo at the right identity
+- ✅ **Connection tests** — verify your setup before you `git push`
+
+Perfect if you've ever hit `Permission denied (publickey)` and weren't sure why.
+
+---
+
+## 🎯 Features
+
+| | |
+|---|---|
+| 🔍 **Key scanner** | List keys in `~/.ssh` with fingerprints & labels (private keys hidden by default) |
+| ✨ **Key generator** | Create ed25519 / RSA 4096 pairs via `ssh-keygen` |
+| 🛡️ **Agent manager** | Start the agent, load/unload keys — no manual `ssh-add` |
+| 📝 **SSH config** | Managed `~/.ssh/config` blocks with automatic backups |
+| 👤 **Identity profiles** | Keys + host aliases + optional Git `user.name` / `user.email` |
+| 📂 **Git repos** | Inspect remotes, preview & apply identity changes |
+| 🧪 **Diagnostics** | `ssh -T` tests with clear, beginner-friendly results |
+| 🪟 **Windows-friendly** | One-click fix so Git uses the same SSH as your agent |
+
+---
+
+## 🧭 Guided setup
+
+Open **Get started** and walk through six steps:
+
+1. 🛡️ Start the SSH agent  
+2. 🔑 Create an SSH key  
+3. 📤 Add your public key to your Git host  
+4. 👤 Create a profile & link the key  
+5. 🧪 Load the key and test the connection  
+6. 🪟 Fix Git SSH on Windows (if needed)  
+
+Then `git push` should just work. ✅
+
+---
+
+## 📋 Prerequisites
+
+| Tool | Notes |
+|------|-------|
+| [Node.js](https://nodejs.org/) 20+ | Frontend tooling |
+| [pnpm](https://pnpm.io/) | Package manager |
+| [Rust](https://www.rust-lang.org/tools/install) | Tauri backend |
+| [Tauri prerequisites](https://tauri.app/start/prerequisites/) | Platform-specific deps |
+| OpenSSH + Git | `ssh`, `ssh-add`, `ssh-keygen`, `git` on PATH |
+
+---
+
+## 🛠️ Development
 
 ```bash
 pnpm install
 pnpm tauri dev
 ```
 
-If you see `cargo metadata ... program not found` right after installing Rust, either **restart your terminal** or run the command above as-is — the `pnpm tauri` script prepends `%USERPROFILE%\.cargo\bin` to PATH automatically.
+> 💡 **Tip:** If you see `cargo metadata ... program not found` right after installing Rust, restart your terminal — or just run the command above. The `pnpm tauri` script prepends `%USERPROFILE%\.cargo\bin` to PATH on Windows automatically.
 
-## Build
+---
+
+## 📦 Build
 
 ```bash
 pnpm tauri build
 ```
 
-## Project layout
+Installers land in `src-tauri/target/release/bundle/`.
 
-- `src-tauri/src/commands/` — Tauri command handlers
-- `src-tauri/src/services/` — filesystem, subprocess, parsing logic
-- `src-tauri/src/models/` — serde types shared with the frontend
-- `src/` — React UI (pages, components, API wrappers)
+---
 
-## Security notes
+## 🗂️ Project layout
 
-- All subprocess execution stays in Rust with an allowlisted set of tools
-- Private keys are not sent to the UI unless explicitly revealed with confirmation
-- Profile metadata is stored under your app config directory; SSH keys remain in `~/.ssh`
+```
+gitkey/
+├── src/                    # React UI (pages, components, API)
+├── src-tauri/
+│   ├── src/commands/       # Tauri command handlers
+│   ├── src/services/       # SSH, git, filesystem, subprocess logic
+│   └── src/models/         # Serde types shared with the frontend
+└── public/
+    └── screenshot.png      # App screenshot for docs
+```
+
+---
+
+## 🔒 Security
+
+- 🦀 All subprocess calls run in **Rust** with an allowlisted set of tools  
+- 🙈 Private keys are **never** sent to the UI unless you explicitly reveal them  
+- 📁 SSH keys stay in `~/.ssh` — profile metadata lives in your app config dir  
+- 💾 SSH config changes create **timestamped backups** before writing  
+
+---
+
+## 🧱 Tech stack
+
+`Tauri v2` · `Rust` · `React` · `TypeScript` · `Tailwind CSS` · `pnpm`
+
+---
+
+<div align="center">
+
+**Made for humans who just want to push code.** 🚀
+
+</div>

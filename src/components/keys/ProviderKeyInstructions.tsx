@@ -6,6 +6,7 @@ import {
   getProviderInstructions,
   type GitProvider,
 } from "@/lib/providerInstructions";
+import { getProviderLabel } from "@/lib/providers";
 
 export function ProviderKeyInstructions({
   provider = "github",
@@ -15,6 +16,7 @@ export function ProviderKeyInstructions({
   compact?: boolean;
 }) {
   const info = getProviderInstructions(provider);
+  const host = getProviderLabel(provider);
 
   return (
     <div className="space-y-3 text-sm">
@@ -24,7 +26,7 @@ export function ProviderKeyInstructions({
 
       {!compact ? (
         <p className="leading-relaxed text-[var(--color-muted-foreground)]">
-          GitHub needs your <strong>public</strong> key. Your private key stays on this computer in{" "}
+          {host} needs your <strong>public</strong> key. Your private key stays on this computer in{" "}
           <code>~/.ssh</code> and in the ssh-agent after you load it.
         </p>
       ) : null}
@@ -43,7 +45,7 @@ export function ProviderKeyInstructions({
           onClick={() => void openUrl(info.settingsUrl!)}
         >
           <ExternalLink className="h-4 w-4" />
-          Open {info.settingsLabel ?? "SSH settings"}
+          {info.settingsLabel ?? `Open ${host} SSH settings`}
         </Button>
       ) : null}
     </div>

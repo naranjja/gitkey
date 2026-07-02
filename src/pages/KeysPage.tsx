@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { copyToClipboard } from "@/lib/utils";
 import type { CreateKeyRequest, KeyAlgorithm, SshKey } from "@/types";
 import type { GitProvider } from "@/lib/providerInstructions";
+import { getProviderLabel } from "@/lib/providers";
 import { ProviderKeyInstructions } from "@/components/keys/ProviderKeyInstructions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -186,7 +187,7 @@ export function KeysPage() {
       <PageHeader
         icon={KeyRound}
         title="Keys"
-        description="SSH keys are like a password pair: a secret private key on your computer, and a public key you share with GitHub."
+        description="SSH keys are like a password pair: a secret private key on your computer, and a public key you share with GitHub, GitLab, Bitbucket, or your own server."
         action={
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => void load()} disabled={loading}>
@@ -225,9 +226,9 @@ export function KeysPage() {
 
       {keys.length > 0 ? (
         <div className="mb-4">
-          <InfoCallout variant="tip" title="Adding a key to GitHub?">
+          <InfoCallout variant="tip" title="Adding a key to a Git host?">
             Copy the <strong>public key</strong> only (the <code>.pub</code> file). Never paste your
-            private key into GitHub or any website.
+            private key into any website.
           </InfoCallout>
         </div>
       ) : null}
@@ -236,7 +237,7 @@ export function KeysPage() {
         <EmptyState
           icon={KeyRound}
           title="No SSH keys found"
-          description="Create a new ed25519 key pair to get started. Ed25519 is modern, secure, and what GitHub recommends."
+          description="Create a new ed25519 key pair to get started. Ed25519 is modern, secure, and widely recommended."
           action={<Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" />Create key</Button>}
         />
       ) : (
@@ -289,6 +290,22 @@ export function KeysPage() {
                     <HelpCircle className="h-4 w-4" />
                     Add to GitHub
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openProviderInstructions(key, "gitlab")}
+                  >
+                    <HelpCircle className="h-4 w-4" />
+                    Add to GitLab
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openProviderInstructions(key, "bitbucket")}
+                  >
+                    <HelpCircle className="h-4 w-4" />
+                    Add to Bitbucket
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => openEdit(key)}>
                     <Pencil className="h-4 w-4" />
                     Edit label
@@ -339,7 +356,7 @@ export function KeysPage() {
                 }}
               />
             </FormField>
-            <FormField label="Comment / email" hint="Often your GitHub email — embedded in the key file.">
+            <FormField label="Comment / email" hint="Often your Git host account email — embedded in the key file.">
               <Input value={form.comment} onChange={(e) => setForm({ ...form, comment: e.target.value })} />
             </FormField>
             <FormField label="Algorithm" hint="Ed25519 is recommended for most users.">
@@ -434,10 +451,12 @@ export function KeysPage() {
         <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {instructionsKey ? `Set up ${instructionsKey.label}` : "Set up SSH key"}
+              {instructionsKey
+                ? `Set up ${instructionsKey.label} on ${getProviderLabel(instructionsProvider)}`
+                : "Set up SSH key"}
             </DialogTitle>
             <DialogDescription>
-              Follow these steps to register your public key with the Git provider.
+              Follow these steps to register your public key with {getProviderLabel(instructionsProvider)}.
             </DialogDescription>
           </DialogHeader>
           {instructionsKey ? (

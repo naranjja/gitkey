@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Play, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
+import { getAliasExample } from "@/lib/providers";
 import type { DiagnosticResult } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,13 +34,13 @@ export function TestsPage() {
       <PageHeader
         icon={Terminal}
         title="Tests / Diagnostics"
-        description="Check that GitHub (or another host) recognizes your SSH key. Use your profile alias, like github-personal."
+        description="Check that your Git host recognizes your SSH key. Use your profile alias, not the hostname directly."
       />
 
       <div className="mb-6">
         <InfoCallout variant="tip" title="When to use this">
-          Run a test after loading your key into the agent. A success message means GitHub knows who you
-          are — you&apos;re one step closer to git push working.
+          Run a test after loading your key into the agent. A success message means your Git host knows
+          who you are — you&apos;re one step closer to git push working.
         </InfoCallout>
       </div>
 
@@ -50,12 +51,12 @@ export function TestsPage() {
         <CardContent className="space-y-4">
           <FormField
             label="Host alias or target"
-            hint="The alias from your profile — not github.com directly. Example: github-personal."
+            hint={`The alias from your profile — not gitlab.com or github.com directly. Example: ${getAliasExample("gitlab")}.`}
           >
             <Input
               value={target}
               onChange={(e) => setTarget(e.target.value)}
-              placeholder="github-personal"
+              placeholder={getAliasExample("github")}
             />
           </FormField>
           <label className="flex items-center gap-2 text-sm">

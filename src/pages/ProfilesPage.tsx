@@ -154,7 +154,7 @@ export function ProfilesPage() {
       <PageHeader
         icon={UserRound}
         title="Profiles"
-        description="A profile bundles your SSH key, a short host alias (like github-personal), and optional Git name/email into one identity."
+        description="A profile bundles your SSH key, a short host alias (like gitlab-personal), and optional Git name/email into one identity."
         action={
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => void load()} disabled={loading}>
@@ -171,8 +171,9 @@ export function ProfilesPage() {
 
       <div className="mb-6">
         <InfoCallout variant="info" title="What is a host alias?">
-          Instead of <code>git@github.com</code>, you use <code>git@github-personal</code> in your
-          remote URL. SSH config tells Git which key belongs to which alias.
+          Instead of connecting directly to <code>github.com</code> or <code>gitlab.com</code>, you use
+          a short alias like <code>github-personal</code> or <code>gitlab-work</code> in your remote
+          URL. SSH config tells Git which key belongs to which alias.
         </InfoCallout>
       </div>
 
@@ -247,7 +248,7 @@ export function ProfilesPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <FormField label="Display name" hint="A name you'll recognize — e.g. Personal GitHub or Acme Work.">
+            <FormField label="Display name" hint="A name you'll recognize — e.g. Personal GitLab or Acme Work.">
               <Input
                 value={form.display_name}
                 onChange={(e) => setForm({ ...form, display_name: e.target.value })}
@@ -297,7 +298,7 @@ export function ProfilesPage() {
             </FormField>
             <FormField
               label="Git identity alias"
-              hint="Short name used in SSH config and remote URLs — e.g. github-personal."
+              hint="Short name used in SSH config and remote URLs — e.g. gitlab-personal or github-work."
             >
               <div className="flex gap-2">
                 <Input

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { FolderGit2, FolderOpen } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
+import { getAliasExample } from "@/lib/providers";
 import { api } from "@/lib/api";
 import type { GitRepository, IdentityProfile } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -129,8 +130,9 @@ export function RepositoriesPage() {
 
       <div className="mb-4">
         <InfoCallout variant="info" title="Remote URL tip">
-          If your remote still says <code>git@github.com:...</code>, you can switch it to{" "}
-          <code>git@github-personal:...</code> so Git uses the right key for that project.
+          If your remote uses a hostname like <code>git@github.com:...</code> or{" "}
+          <code>git@gitlab.com:...</code>, you can switch it to a profile alias like{" "}
+          <code>git@{getAliasExample("github")}:...</code> so Git uses the right key for that project.
         </InfoCallout>
       </div>
 
