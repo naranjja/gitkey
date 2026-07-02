@@ -89,8 +89,3 @@ pub struct DeleteProfileRequest {
     pub delete_ssh_key_files: bool,
     pub confirm_delete_key_files: bool,
 }
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ProfileApplyPreview {
-    pub commands: Vec<String>,
-}

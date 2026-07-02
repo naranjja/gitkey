@@ -1,6 +1,4 @@
 use crate::error::{AppError, AppResult};
-use crate::models::ssh_key::SshKey;
-use crate::services::key_detect::{fingerprints_match, scan_ssh_folder};
 use crate::services::process::{combined_output, run_tool};
 use serde::Serialize;
 use std::collections::HashSet;
@@ -233,20 +231,4 @@ mod windows_agent_tests {
         let sample = "SERVICE_NAME: ssh-agent\n        START_TYPE         : 2   AUTO_START\n";
         assert!(!parse_ssh_agent_disabled(sample));
     }
-}
-
-pub fn enrich_keys_with_agent_status(keys: &mut [SshKey]) -> AppResult<()> {
-    let loaded = list_loaded_fingerprints().unwrap_or_default();
-    for key in keys.iter_mut() {
-        if let Some(fp) = &key.fingerprint_sha256 {
-            key.is_loaded_in_agent = loaded.iter().any(|l| fingerprints_match(l, fp));
-        }
-    }
-    Ok(())
-}
-
-pub fn refresh_key_agent_flags() -> AppResult<Vec<SshKey>> {
-    let mut summary = scan_ssh_folder()?;
-    enrich_keys_with_agent_status(&mut summary.keys)?;
-    Ok(summary.keys)
 }

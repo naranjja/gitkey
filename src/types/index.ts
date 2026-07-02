@@ -261,3 +261,5 @@ export interface SshTestRequest {
   target: string;
   verbose: boolean;
 }
+
+export type { SetupStatus } from "./setup";

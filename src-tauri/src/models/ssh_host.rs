@@ -37,14 +37,3 @@ pub struct UpsertHostRequest {
     pub profile_id: Option<String>,
     pub confirm_unmanaged_overwrite: bool,
 }
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum HostTemplate {
-    GithubPersonal,
-    GithubWork,
-    GitlabPersonal,
-    GitlabWork,
-    Bitbucket,
-    CustomServer,
-}

@@ -8,4 +8,7 @@ pub mod keygen;
 pub mod paths;
 pub mod process;
 pub mod profile_store;
+pub mod git_ssh;
+pub mod setup;
+pub mod setup_store;
 pub mod ssh_test;

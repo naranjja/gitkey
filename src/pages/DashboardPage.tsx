@@ -1,184 +1,441 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  CheckCircle2,
+  Copy,
+  GitBranch,
+  KeyRound,
+  PartyPopper,
+  RefreshCw,
+  Shield,
+  Terminal,
+  Upload,
+  UserRound,
+} from "lucide-react";
+import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { startSshAgent } from "@/lib/agentActions";
-import type { DashboardSummary } from "@/types";
+import { copyToClipboard } from "@/lib/utils";
+import type { CreateKeyRequest, KeyAlgorithm, SetupStatus, SshKey } from "@/types";
+import { ProviderKeyInstructions } from "@/components/keys/ProviderKeyInstructions";
+import { SetupStepCard } from "@/components/setup/SetupStepCard";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge, PageHeader } from "@/components/ui/common";
-import { ContextMenu, useContextMenu } from "@/components/ui/context-menu";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input, Select } from "@/components/ui/input";
+import { FormField, InfoCallout, PageHeader } from "@/components/ui/common";
 
 export function DashboardPage() {
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [status, setStatus] = useState<SetupStatus | null>(null);
+  const [keys, setKeys] = useState<SshKey[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [startingAgent, setStartingAgent] = useState(false);
-  const menu = useContextMenu();
-  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
 
-  async function load() {
+  const [keyLabel, setKeyLabel] = useState("github-personal");
+  const [keyFilename, setKeyFilename] = useState("id_ed25519_gitkey");
+  const [keyComment, setKeyComment] = useState("");
+
+  const [profileName, setProfileName] = useState("Personal");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [selectedKeyId, setSelectedKeyId] = useState("");
+
+  const refresh = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
-      setSummary(await api.getDashboardSummary());
+      const [setup, keySummary] = await Promise.all([
+        api.getSetupStatus(),
+        api.listSshKeys(),
+      ]);
+      setStatus(setup);
+      const privateKeys = keySummary.keys.filter((k) => k.file_type === "private_key");
+      setKeys(privateKeys);
+      if (!selectedKeyId && privateKeys[0]) {
+        setSelectedKeyId(privateKeys[0].id);
+      }
     } catch (e) {
-      setError(String(e));
+      toast.error(String(e));
     } finally {
       setLoading(false);
     }
-  }
+  }, [selectedKeyId]);
 
   useEffect(() => {
-    void load();
-  }, []);
+    void refresh();
+  }, [refresh]);
 
-  async function handleStartAgent() {
-    setStartingAgent(true);
+  async function runStep(action: () => Promise<void>) {
+    setBusy(true);
     try {
-      await startSshAgent(load);
+      await action();
+      await refresh();
     } finally {
-      setStartingAgent(false);
+      setBusy(false);
     }
   }
 
+  async function createKey() {
+    const request: CreateKeyRequest = {
+      label: keyLabel,
+      filename: keyFilename,
+      comment: keyComment || keyLabel,
+      passphrase: null,
+      algorithm: "ed25519" as KeyAlgorithm,
+      confirm_overwrite: false,
+      target_service: "github",
+    };
+    try {
+      await api.createSshKey(request);
+      toast.success("SSH key created");
+      await refresh();
+    } catch (e) {
+      toast.error(String(e));
+    }
+  }
+
+  async function suggestFilename(label: string) {
+    if (!label.trim()) return;
+    try {
+      setKeyFilename(await api.suggestSshKeyFilename(label));
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function createProfile() {
+    try {
+      const alias = await api.suggestProfileAlias("github", "personal", profileName);
+      await api.createProfile({
+        display_name: profileName,
+        provider: "github",
+        identity_type: "personal",
+        ssh_key_id: selectedKeyId || keys[0]?.id || null,
+        ssh_host_alias: alias,
+        git_user_name: profileName,
+        git_user_email: profileEmail || null,
+        confirm_duplicate_alias: false,
+      });
+      toast.success("Profile created");
+      await refresh();
+    } catch (e) {
+      toast.error(String(e));
+    }
+  }
+
+  async function loadAndTest() {
+    const profileId = status?.primary_profile_id;
+    if (!profileId) return;
+    try {
+      await api.loadProfileKey(profileId);
+      toast.success("Key loaded into agent");
+      const result = await api.runProfileSshTest(profileId, false);
+      if (result.status === "success") toast.success("GitHub connection test passed");
+      else toast.error(result.summary);
+      await refresh();
+    } catch (e) {
+      toast.error(String(e));
+    }
+  }
+
+  async function copyPrimaryPublicKey() {
+    const key =
+      keys.find((k) =>
+        status?.primary_key_filename
+          ? k.filename === status.primary_key_filename
+          : k.id === selectedKeyId,
+      ) ?? keys[0];
+    const path = key?.public_key_path;
+    if (!path) {
+      toast.error("No public key found");
+      return;
+    }
+    const data = await api.getPublicKey(path);
+    await copyToClipboard(data.content);
+    toast.success("Public key copied");
+  }
+
+  if (!status && loading) {
+    return <p className="text-sm text-[var(--color-muted-foreground)]">Loading setup...</p>;
+  }
+
+  if (!status) return null;
+
+  const progress = Math.round((status.steps_complete / status.steps_total) * 100);
+
   return (
-    <div>
+    <div className="mx-auto max-w-3xl">
       <PageHeader
-        title="Dashboard"
-        description="Overview of your SSH folder, agent, and Git identities."
+        icon={PartyPopper}
+        title="Get started"
+        description="New to SSH keys? Follow these six steps in order. When you're done, git push should just work — no terminal commands needed."
         action={
-          <Button variant="outline" onClick={() => void load()} disabled={loading}>
+          <Button variant="outline" onClick={() => void refresh()} disabled={loading || busy}>
             <RefreshCw className="h-4 w-4" />
             Refresh
           </Button>
         }
       />
 
-      {error ? (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
+      <div className="mb-6">
+        <InfoCallout variant="tip" title="What is this setup?">
+          Gitkey helps your computer prove who you are to GitHub. You create a key pair (private +
+          public), add the public key to GitHub, then tell Git which key to use.
+        </InfoCallout>
+      </div>
 
-      {summary ? (
-        <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <StatCard title="Private keys" value={summary.private_key_count} />
-            <StatCard title="Public keys" value={summary.public_key_count} />
-            <StatCard
-              title="Agent"
-              value={summary.agent_running ? "Running" : "Stopped"}
-              badge={summary.agent_running ? "success" : "warning"}
-              hint={summary.agent_running ? undefined : "Right-click to start"}
-              onContextMenu={
-                !summary.agent_running
-                  ? (e) => {
-                      e.preventDefault();
-                      menu.openMenu(e.clientX, e.clientY);
-                    }
-                  : undefined
-              }
+      {status.ready_for_git_push ? (
+        <Card className="mb-6 border-emerald-200 bg-emerald-50">
+          <CardContent className="flex items-center gap-3 p-5 text-emerald-900">
+            <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
+            <div>
+              <p className="font-semibold">You&apos;re ready to push!</p>
+              <p className="mt-1 text-sm leading-relaxed">
+                Open your project folder in a terminal and run{" "}
+                <code>git push -u origin main</code>. Your remote can look like{" "}
+                <code>git@{status.primary_profile_alias ?? "github-personal"}:user/repo.git</code>.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="mb-6 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white p-4">
+          <div className="mb-2 flex justify-between text-sm font-medium">
+            <span>Setup progress</span>
+            <span className="text-[var(--color-primary)]">
+              {status.steps_complete} / {status.steps_total}
+            </span>
+          </div>
+          <div className="h-2.5 overflow-hidden rounded-full bg-[var(--color-muted)]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all"
+              style={{ width: `${progress}%` }}
             />
-            <StatCard title="Loaded keys" value={summary.loaded_key_count} />
-            <StatCard title="SSH hosts" value={summary.host_entry_count} />
-            <StatCard title="Profiles" value={summary.profile_count} />
           </div>
-
-          <ContextMenu
-            open={menu.open}
-            x={menu.x}
-            y={menu.y}
-            onClose={menu.closeMenu}
-            items={[
-              {
-                label: startingAgent ? "Starting agent..." : "Start SSH agent",
-                onClick: () => void handleStartAgent(),
-                disabled: startingAgent,
-              },
-              {
-                label: "Open Agent page",
-                onClick: () => navigate("/agent"),
-              },
-            ]}
-          />
-
-          <Card className="mt-6">
-            <CardHeader>
-              <CardTitle>SSH folder</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <code className="text-sm">{summary.ssh_dir}</code>
-            </CardContent>
-          </Card>
-
-          {summary.warnings.length > 0 ? (
-            <Card className="mt-6 border-amber-200 bg-amber-50">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-amber-900">
-                  <AlertTriangle className="h-5 w-5" />
-                  Warnings
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm text-amber-900">
-                {summary.warnings.map((w) => (
-                  <div key={w}>{w}</div>
-                ))}
-              </CardContent>
-            </Card>
-          ) : null}
-
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Button asChild>
-              <Link to="/profiles">Manage profiles</Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link to="/keys">View keys</Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link to="/agent">SSH agent</Link>
-            </Button>
-          </div>
-        </>
-      ) : loading ? (
-        <p className="text-sm text-[var(--color-muted-foreground)]">Loading...</p>
-      ) : null}
-    </div>
-  );
-}
-
-function StatCard({
-  title,
-  value,
-  badge,
-  hint,
-  onContextMenu,
-}: {
-  title: string;
-  value: string | number;
-  badge?: "success" | "warning";
-  hint?: string;
-  onContextMenu?: (e: React.MouseEvent) => void;
-}) {
-  return (
-    <Card
-      className={onContextMenu ? "cursor-context-menu" : undefined}
-      onContextMenu={onContextMenu}
-    >
-      <CardHeader>
-        <CardTitle className="text-sm font-medium text-[var(--color-muted-foreground)]">
-          {title}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <div className="text-2xl font-semibold">{value}</div>
-          {badge ? <Badge variant={badge}>{badge === "success" ? "OK" : "Check"}</Badge> : null}
         </div>
-        {hint ? (
-          <p className="text-xs text-[var(--color-muted-foreground)]">{hint}</p>
-        ) : null}
-      </CardContent>
-    </Card>
+      )}
+
+      <div className="space-y-4">
+        <SetupStepCard
+          step={1}
+          icon={Shield}
+          tone="blue"
+          title="Start the SSH agent"
+          description="The SSH agent is a small background service that holds your private key safely while you work."
+          done={status.agent_running}
+          active={!status.agent_running}
+        >
+          <InfoCallout variant="info" title="Why this matters">
+            Without the agent running, Git cannot use your key — even if everything else is set up
+            correctly.
+          </InfoCallout>
+          <Button
+            className="mt-3"
+            disabled={busy || status.agent_running}
+            onClick={() =>
+              void runStep(async () => {
+                await api.agentStartWindows();
+                toast.success("SSH agent started");
+              })
+            }
+          >
+            <Shield className="h-4 w-4" />
+            {status.agent_running ? "Agent running" : "Start SSH agent"}
+          </Button>
+        </SetupStepCard>
+
+        <SetupStepCard
+          step={2}
+          icon={KeyRound}
+          tone="violet"
+          title="Create an SSH key"
+          description="This generates two files in your ~/.ssh folder: a private key (secret) and a public key (safe to share)."
+          done={status.has_ssh_key}
+          active={status.agent_running && !status.has_ssh_key}
+        >
+          <div className="space-y-3">
+            <FormField
+              label="Label"
+              hint="A friendly name you'll see in Gitkey — e.g. “GitHub personal”."
+            >
+              <Input
+                value={keyLabel}
+                onChange={(e) => {
+                  setKeyLabel(e.target.value);
+                  void suggestFilename(e.target.value);
+                }}
+                placeholder="github-personal"
+              />
+            </FormField>
+            <FormField
+              label="Filename"
+              hint="The actual file name saved to ~/.ssh. You rarely need to change this."
+            >
+              <Input value={keyFilename} onChange={(e) => setKeyFilename(e.target.value)} />
+            </FormField>
+            <FormField
+              label="Email"
+              hint="Usually your GitHub email. It's stored as a comment inside the key file."
+            >
+              <Input
+                value={keyComment}
+                onChange={(e) => setKeyComment(e.target.value)}
+                placeholder="you@example.com"
+              />
+            </FormField>
+            <Button disabled={busy} onClick={() => void createKey()}>
+              <KeyRound className="h-4 w-4" />
+              Create key pair
+            </Button>
+          </div>
+        </SetupStepCard>
+
+        <SetupStepCard
+          step={3}
+          icon={Upload}
+          tone="emerald"
+          title="Add public key to GitHub"
+          description="Copy your public key and paste it into GitHub's SSH settings. Never upload the private key."
+          done={status.github_key_added}
+          active={status.has_ssh_key && !status.github_key_added}
+        >
+          <div className="space-y-3">
+            <Button variant="outline" disabled={!status.has_ssh_key} onClick={() => void copyPrimaryPublicKey()}>
+              <Copy className="h-4 w-4" />
+              Copy public key
+            </Button>
+            <ProviderKeyInstructions provider="github" compact />
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void runStep(async () => {
+                  await api.markGithubKeyAdded(true);
+                  toast.success("Marked as added to GitHub");
+                })
+              }
+            >
+              I&apos;ve added it to GitHub
+            </Button>
+          </div>
+        </SetupStepCard>
+
+        <SetupStepCard
+          step={4}
+          icon={UserRound}
+          tone="indigo"
+          title="Create a Git identity profile"
+          description="A profile links your key to a short name like github-personal so SSH knows which key to use."
+          done={status.has_profile}
+          active={status.github_key_added && !status.has_profile}
+        >
+          <div className="space-y-3">
+            <FormField label="Profile name" hint="How you'll recognize this identity — e.g. Personal or Work.">
+              <Input value={profileName} onChange={(e) => setProfileName(e.target.value)} />
+            </FormField>
+            <FormField
+              label="Git email"
+              hint="Shown in your commits. Use the same email as your GitHub account if possible."
+            >
+              <Input
+                value={profileEmail}
+                onChange={(e) => setProfileEmail(e.target.value)}
+                placeholder="you@example.com"
+              />
+            </FormField>
+            {keys.length > 1 ? (
+              <FormField label="SSH key" hint="Which key should this profile use?">
+                <Select value={selectedKeyId} onChange={(e) => setSelectedKeyId(e.target.value)}>
+                  {keys.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.label}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            ) : null}
+            <Button disabled={busy || !status.has_ssh_key} onClick={() => void createProfile()}>
+              <UserRound className="h-4 w-4" />
+              Create profile
+            </Button>
+          </div>
+        </SetupStepCard>
+
+        <SetupStepCard
+          step={5}
+          icon={Terminal}
+          tone="amber"
+          title="Load key and test GitHub"
+          description="Load your private key into the agent, then check that GitHub recognizes you."
+          done={status.profile_key_loaded && status.profile_test_passed}
+          active={status.has_profile && !(status.profile_key_loaded && status.profile_test_passed)}
+        >
+          <InfoCallout variant="info">
+            This loads your key into the SSH agent and runs a quick hello to GitHub. If it passes,
+            your key is working.
+          </InfoCallout>
+          <Button className="mt-3" disabled={busy || !status.has_profile} onClick={() => void loadAndTest()}>
+            <Terminal className="h-4 w-4" />
+            Load key and test connection
+          </Button>
+          {status.primary_profile_alias ? (
+            <p className="mt-2 text-xs text-[var(--color-muted-foreground)]">
+              Tests connection as <code>git@{status.primary_profile_alias}</code>
+            </p>
+          ) : null}
+        </SetupStepCard>
+
+        <SetupStepCard
+          step={6}
+          icon={GitBranch}
+          tone="rose"
+          title="Make Git use your SSH agent"
+          description="On Windows, Git ships with its own SSH that doesn't talk to the agent. This one-click fix aligns them."
+          done={status.git_ssh_configured}
+          active={status.profile_test_passed && !status.git_ssh_configured}
+        >
+          <div className="space-y-3 text-sm">
+            {status.current_ssh_command ? (
+              <p>
+                Current: <code>{status.current_ssh_command}</code>
+              </p>
+            ) : (
+              <p>Git is not yet configured to use Windows OpenSSH.</p>
+            )}
+            {status.recommended_ssh_command ? (
+              <p>
+                Recommended: <code>{status.recommended_ssh_command}</code>
+              </p>
+            ) : null}
+            <Button
+              disabled={busy || status.git_ssh_configured}
+              onClick={() =>
+                void runStep(async () => {
+                  await api.fixGitSsh();
+                  toast.success("Git SSH configured");
+                })
+              }
+            >
+              <GitBranch className="h-4 w-4" />
+              Fix Git SSH for Windows
+            </Button>
+            <p className="text-[var(--color-muted-foreground)]">
+              Then try <code>git push -u origin main</code> in your repo. Need to change the remote
+              URL? Use{" "}
+              <Link className="font-medium text-[var(--color-primary)] underline" to="/repos">
+                Git Repositories
+              </Link>
+              .
+            </p>
+          </div>
+        </SetupStepCard>
+      </div>
+
+      <p className="mt-8 text-center text-xs text-[var(--color-muted-foreground)]">
+        Advanced tools:{" "}
+        <Link className="underline hover:text-[var(--color-primary)]" to="/keys">Keys</Link>
+        {" · "}
+        <Link className="underline hover:text-[var(--color-primary)]" to="/agent">Agent</Link>
+        {" · "}
+        <Link className="underline hover:text-[var(--color-primary)]" to="/profiles">Profiles</Link>
+        {" · "}
+        <Link className="underline hover:text-[var(--color-primary)]" to="/settings">Settings</Link>
+      </p>
+    </div>
   );
 }

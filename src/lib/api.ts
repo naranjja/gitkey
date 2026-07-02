@@ -18,6 +18,7 @@ import type {
   SshHostEntry,
   SshTestRequest,
   SystemDiagnostics,
+  SetupStatus,
   UpdateProfileRequest,
   UpdateKeyLabelRequest,
   UpsertHostRequest,
@@ -124,4 +125,9 @@ export const api = {
       identityType,
       displayName,
     }),
+
+  getSetupStatus: () => invoke<SetupStatus>("get_gitkey_setup_status"),
+  markGithubKeyAdded: (added: boolean) =>
+    invoke<SetupStatus>("mark_github_key_added_step", { added }),
+  fixGitSsh: () => invoke<SetupStatus>("fix_git_ssh_setup"),
 };

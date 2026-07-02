@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Copy, Link2, Play, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, Link2, Play, Plus, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
-import { copyToClipboard } from "@/lib/utils";
+import { copyToClipboard, formatSshKeyLabel } from "@/lib/utils";
 import type {
   CreateProfileRequest,
   IdentityProfile,
@@ -19,8 +19,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input, Label, Select } from "@/components/ui/input";
-import { Badge, EmptyState, PageHeader } from "@/components/ui/common";
+import { Input, Select } from "@/components/ui/input";
+import { Badge, EmptyState, FormField, InfoCallout, PageHeader } from "@/components/ui/common";
 
 export function ProfilesPage() {
   const [profiles, setProfiles] = useState<IdentityProfile[]>([]);
@@ -152,8 +152,9 @@ export function ProfilesPage() {
   return (
     <div>
       <PageHeader
+        icon={UserRound}
         title="Profiles"
-        description="Git identities connect an SSH key, Host alias, and optional Git name/email."
+        description="A profile bundles your SSH key, a short host alias (like github-personal), and optional Git name/email into one identity."
         action={
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => void load()} disabled={loading}>
@@ -168,11 +169,19 @@ export function ProfilesPage() {
         }
       />
 
+      <div className="mb-6">
+        <InfoCallout variant="info" title="What is a host alias?">
+          Instead of <code>git@github.com</code>, you use <code>git@github-personal</code> in your
+          remote URL. SSH config tells Git which key belongs to which alias.
+        </InfoCallout>
+      </div>
+
       {profiles.length === 0 && !loading ? (
         <EmptyState
+          icon={UserRound}
           title="No profiles yet"
-          description="Create a profile for Personal, Work, or a client to keep identities organized."
-          action={<Button onClick={() => setWizardOpen(true)}>Create profile</Button>}
+          description="Create a profile for Personal, Work, or a client account. Each profile can use a different SSH key."
+          action={<Button onClick={() => setWizardOpen(true)}><Plus className="h-4 w-4" />Create profile</Button>}
         />
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
@@ -197,7 +206,10 @@ export function ProfilesPage() {
                 <CardContent className="space-y-3 text-sm">
                   <div>Hostname: {profile.hostname}</div>
                   <div>Git email: {profile.git_user_email ?? "—"}</div>
-                  <div>Linked key: {linkedKey?.filename ?? "—"}</div>
+                  <div>
+                    Linked key:{" "}
+                    {linkedKey ? formatSshKeyLabel(linkedKey) : "—"}
+                  </div>
                   <div>Fingerprint: {linkedKey?.fingerprint_sha256 ?? "—"}</div>
                   <div>Repos linked: {profile.linked_repository_paths.length}</div>
                   <div className="flex flex-wrap gap-2">
@@ -215,7 +227,7 @@ export function ProfilesPage() {
                       <Play className="h-4 w-4" />
                       Test
                     </Button>
-                    <Button size="sm" variant="destructive" onClick={() => void deleteProfile(profile.id)}>
+                    <Button size="sm" variant="destructive" onClick={() => void deleteProfile(profile.id)} title="Delete profile">
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
@@ -235,17 +247,15 @@ export function ProfilesPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div>
-              <Label>Display name</Label>
+            <FormField label="Display name" hint="A name you'll recognize — e.g. Personal GitHub or Acme Work.">
               <Input
                 value={form.display_name}
                 onChange={(e) => setForm({ ...form, display_name: e.target.value })}
                 onBlur={() => void suggestAlias()}
               />
-            </div>
+            </FormField>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Provider</Label>
+              <FormField label="Provider">
                 <Select
                   value={form.provider}
                   onChange={(e) =>
@@ -257,9 +267,8 @@ export function ProfilesPage() {
                   <option value="bitbucket">Bitbucket</option>
                   <option value="custom">Custom</option>
                 </Select>
-              </div>
-              <div>
-                <Label>Identity type</Label>
+              </FormField>
+              <FormField label="Identity type">
                 <Select
                   value={form.identity_type}
                   onChange={(e) =>
@@ -271,10 +280,9 @@ export function ProfilesPage() {
                   <option value="client">Client</option>
                   <option value="other">Other</option>
                 </Select>
-              </div>
+              </FormField>
             </div>
-            <div>
-              <Label>SSH key</Label>
+            <FormField label="SSH key" hint="Which private key should this identity use?">
               <Select
                 value={form.ssh_key_id ?? ""}
                 onChange={(e) => setForm({ ...form, ssh_key_id: e.target.value || null })}
@@ -282,38 +290,38 @@ export function ProfilesPage() {
                 <option value="">Select existing key</option>
                 {keys.map((k) => (
                   <option key={k.id} value={k.id}>
-                    {k.filename}
+                    {formatSshKeyLabel(k)}
                   </option>
                 ))}
               </Select>
-            </div>
-            <div>
-              <Label>Git identity alias</Label>
+            </FormField>
+            <FormField
+              label="Git identity alias"
+              hint="Short name used in SSH config and remote URLs — e.g. github-personal."
+            >
               <div className="flex gap-2">
                 <Input
                   value={form.ssh_host_alias ?? ""}
                   onChange={(e) => setForm({ ...form, ssh_host_alias: e.target.value })}
                 />
-                <Button type="button" variant="outline" onClick={() => void suggestAlias()}>
+                <Button type="button" variant="outline" onClick={() => void suggestAlias()} title="Suggest alias">
                   <Link2 className="h-4 w-4" />
                 </Button>
               </div>
-            </div>
+            </FormField>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Git user.name</Label>
+              <FormField label="Git user.name" hint="Shown as the author on commits.">
                 <Input
                   value={form.git_user_name ?? ""}
                   onChange={(e) => setForm({ ...form, git_user_name: e.target.value })}
                 />
-              </div>
-              <div>
-                <Label>Git user.email</Label>
+              </FormField>
+              <FormField label="Git user.email" hint="Should match your Git provider email when possible.">
                 <Input
                   value={form.git_user_email ?? ""}
                   onChange={(e) => setForm({ ...form, git_user_email: e.target.value })}
                 />
-              </div>
+              </FormField>
             </div>
             {form.confirm_duplicate_alias ? (
               <p className="text-sm text-amber-700">Duplicate alias confirmed.</p>

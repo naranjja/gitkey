@@ -17,6 +17,9 @@ use commands::{
         link_repo_to_profile, list_identity_profiles, load_profile_agent_key,
         suggest_profile_alias, unload_profile_agent_key, update_identity_profile,
     },
+    setup::{
+        fix_git_ssh_setup, get_gitkey_setup_status, mark_github_key_added_step,
+    },
     ssh_agent::{
         get_ssh_agent_status, ssh_agent_add_key, ssh_agent_remove_all_keys,
         ssh_agent_remove_key, ssh_agent_start_windows,
@@ -73,6 +76,9 @@ pub fn run() {
             unload_profile_agent_key,
             link_repo_to_profile,
             suggest_profile_alias,
+            get_gitkey_setup_status,
+            mark_github_key_added_step,
+            fix_git_ssh_setup,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

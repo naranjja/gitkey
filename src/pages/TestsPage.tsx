@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Play } from "lucide-react";
+import { Play, Terminal } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { DiagnosticResult } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label } from "@/components/ui/input";
-import { Badge, PageHeader } from "@/components/ui/common";
+import { Input } from "@/components/ui/input";
+import { Badge, FormField, InfoCallout, PageHeader } from "@/components/ui/common";
 
 export function TestsPage() {
   const [target, setTarget] = useState("github-personal");
@@ -31,23 +31,33 @@ export function TestsPage() {
   return (
     <div>
       <PageHeader
+        icon={Terminal}
         title="Tests / Diagnostics"
-        description="Test SSH connections for a Git identity alias like github-personal."
+        description="Check that GitHub (or another host) recognizes your SSH key. Use your profile alias, like github-personal."
       />
+
+      <div className="mb-6">
+        <InfoCallout variant="tip" title="When to use this">
+          Run a test after loading your key into the agent. A success message means GitHub knows who you
+          are — you&apos;re one step closer to git push working.
+        </InfoCallout>
+      </div>
 
       <Card>
         <CardHeader>
           <CardTitle>Connection test</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div>
-            <Label>Host alias or target</Label>
+          <FormField
+            label="Host alias or target"
+            hint="The alias from your profile — not github.com directly. Example: github-personal."
+          >
             <Input
               value={target}
               onChange={(e) => setTarget(e.target.value)}
               placeholder="github-personal"
             />
-          </div>
+          </FormField>
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"

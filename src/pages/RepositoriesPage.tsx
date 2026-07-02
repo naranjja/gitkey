@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FolderOpen } from "lucide-react";
+import { FolderGit2, FolderOpen } from "lucide-react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input, Label, Select } from "@/components/ui/input";
-import { Badge, CommandPreview, EmptyState, PageHeader } from "@/components/ui/common";
+import { Badge, CommandPreview, EmptyState, InfoCallout, PageHeader } from "@/components/ui/common";
 
 export function RepositoriesPage() {
   const [repoPath, setRepoPath] = useState("");
@@ -116,8 +116,9 @@ export function RepositoriesPage() {
   return (
     <div>
       <PageHeader
+        icon={FolderGit2}
         title="Git Repositories"
-        description="Point a local repo at the right Git identity alias and local user.name/email."
+        description="Connect a local project folder to the right Git identity. Gitkey can update your remote URL and local git config for you."
         action={
           <Button onClick={() => void pickFolder()}>
             <FolderOpen className="h-4 w-4" />
@@ -125,6 +126,13 @@ export function RepositoriesPage() {
           </Button>
         }
       />
+
+      <div className="mb-4">
+        <InfoCallout variant="info" title="Remote URL tip">
+          If your remote still says <code>git@github.com:...</code>, you can switch it to{" "}
+          <code>git@github-personal:...</code> so Git uses the right key for that project.
+        </InfoCallout>
+      </div>
 
       <div className="mb-4 flex gap-2">
         <Input

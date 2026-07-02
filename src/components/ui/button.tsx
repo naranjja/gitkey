@@ -8,16 +8,21 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[var(--color-primary)] text-[var(--color-primary-foreground)] hover:opacity-90",
-        secondary: "bg-[var(--color-muted)] text-[var(--color-foreground)] hover:bg-[#e4e4e7]",
-        outline: "border border-[var(--color-border)] bg-white hover:bg-[var(--color-muted)]",
-        destructive: "bg-[var(--color-destructive)] text-white hover:opacity-90",
-        ghost: "hover:bg-[var(--color-muted)]",
+        default:
+          "bg-[var(--color-primary)] text-[var(--color-primary-foreground)] shadow-sm hover:bg-indigo-600",
+        secondary:
+          "bg-[var(--color-muted)] text-[var(--color-foreground)] hover:bg-slate-200/80",
+        outline:
+          "border border-[var(--color-border)] bg-white hover:bg-[var(--color-muted)]",
+        destructive:
+          "border border-rose-200 bg-white text-rose-600 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700",
+        ghost: "text-[var(--color-muted-foreground)] hover:bg-[var(--color-muted)] hover:text-[var(--color-foreground)]",
       },
       size: {
         default: "h-10 px-4 py-2",
         sm: "h-8 px-3 text-xs",
         lg: "h-11 px-6",
+        icon: "h-9 w-9",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

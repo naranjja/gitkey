@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import { RefreshCw, Settings, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { SystemDiagnostics } from "@/types";
@@ -43,8 +43,9 @@ export function SettingsPage() {
   return (
     <div>
       <PageHeader
+        icon={Settings}
         title="Settings"
-        description="Diagnostics, tool paths, and SSH folder permissions."
+        description="System diagnostics, tool paths, and SSH folder permissions. Most beginners can skip this page."
         action={
           <Button variant="outline" onClick={() => void load()} disabled={loading}>
             <RefreshCw className="h-4 w-4" />

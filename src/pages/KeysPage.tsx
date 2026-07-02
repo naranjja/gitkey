@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Copy, Eye, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Copy, Eye, HelpCircle, KeyRound, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { copyToClipboard } from "@/lib/utils";
 import type { CreateKeyRequest, KeyAlgorithm, SshKey } from "@/types";
+import type { GitProvider } from "@/lib/providerInstructions";
+import { ProviderKeyInstructions } from "@/components/keys/ProviderKeyInstructions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -14,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input, Label, Select } from "@/components/ui/input";
-import { Badge, EmptyState, PageHeader } from "@/components/ui/common";
+import { Badge, EmptyState, FormField, InfoCallout, PageHeader } from "@/components/ui/common";
 
 export function KeysPage() {
   const [keys, setKeys] = useState<SshKey[]>([]);
@@ -26,6 +28,9 @@ export function KeysPage() {
   const [editingKey, setEditingKey] = useState<SshKey | null>(null);
   const [editLabel, setEditLabel] = useState("");
   const [publicKeyPreview, setPublicKeyPreview] = useState<string | null>(null);
+  const [instructionsOpen, setInstructionsOpen] = useState(false);
+  const [instructionsProvider, setInstructionsProvider] = useState<GitProvider>("github");
+  const [instructionsKey, setInstructionsKey] = useState<SshKey | null>(null);
   const [filenameTouched, setFilenameTouched] = useState(false);
 
   const [form, setForm] = useState({
@@ -87,6 +92,9 @@ export function KeysPage() {
       const result = await api.createSshKey(request);
       toast.success("SSH key created");
       setPublicKeyPreview(result.public_key_content);
+      setInstructionsProvider(
+        (form.target_service as GitProvider) || "github",
+      );
       setCreateOpen(false);
       setFilenameTouched(false);
       await load();
@@ -153,6 +161,12 @@ export function KeysPage() {
     }
   }
 
+  function openProviderInstructions(key: SshKey, provider: GitProvider = "github") {
+    setInstructionsKey(key);
+    setInstructionsProvider(provider);
+    setInstructionsOpen(true);
+  }
+
   async function revealPrivate(path?: string | null) {
     if (!path) return;
     if (!confirm("Reveal private key? This is sensitive. Only continue if you understand the risk.")) {
@@ -170,8 +184,9 @@ export function KeysPage() {
   return (
     <div>
       <PageHeader
+        icon={KeyRound}
         title="Keys"
-        description="Inspect SSH keys in your folder. Labels are friendly names; filenames are the actual files in ~/.ssh."
+        description="SSH keys are like a password pair: a secret private key on your computer, and a public key you share with GitHub."
         action={
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => void load()} disabled={loading}>
@@ -191,34 +206,54 @@ export function KeysPage() {
         }
       />
 
-      <p className="mb-4 text-sm text-[var(--color-muted-foreground)]">
-        SSH folder: <code>{sshDir}</code>
-      </p>
+      <div className="mb-4">
+        <InfoCallout variant="info" title="Where are my keys stored?">
+        All key files live in <code>{sshDir || "~/.ssh"}</code>. Gitkey never uploads your private
+        key — it stays on your machine.
+        </InfoCallout>
+      </div>
 
       {warnings.length > 0 ? (
-        <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm">
-          {warnings.map((w) => (
-            <div key={w}>{w}</div>
-          ))}
+        <div className="mb-4">
+          <InfoCallout variant="warning" title="Permission warnings">
+            {warnings.map((w) => (
+              <div key={w}>{w}</div>
+            ))}
+          </InfoCallout>
+        </div>
+      ) : null}
+
+      {keys.length > 0 ? (
+        <div className="mb-4">
+          <InfoCallout variant="tip" title="Adding a key to GitHub?">
+            Copy the <strong>public key</strong> only (the <code>.pub</code> file). Never paste your
+            private key into GitHub or any website.
+          </InfoCallout>
         </div>
       ) : null}
 
       {keys.length === 0 && !loading ? (
         <EmptyState
+          icon={KeyRound}
           title="No SSH keys found"
-          description="Create a new ed25519 key pair to get started with GitHub, GitLab, or your own server."
-          action={<Button onClick={() => setCreateOpen(true)}>Create key</Button>}
+          description="Create a new ed25519 key pair to get started. Ed25519 is modern, secure, and what GitHub recommends."
+          action={<Button onClick={() => setCreateOpen(true)}><Plus className="h-4 w-4" />Create key</Button>}
         />
       ) : (
         <div className="grid gap-4">
           {keys.map((key) => (
             <Card key={key.id}>
               <CardHeader className="flex-row items-start justify-between space-y-0">
-                <div>
-                  <CardTitle>{key.label}</CardTitle>
-                  <p className="text-sm text-[var(--color-muted-foreground)]">
-                    File: <code>{key.filename}</code>
-                  </p>
+                <div className="flex gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600">
+                    <KeyRound className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <CardTitle>{key.label}</CardTitle>
+                    <p className="text-sm text-[var(--color-muted-foreground)]">
+                      File: <code>{key.filename}</code>
+                    </p>
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   {key.is_loaded_in_agent ? (
@@ -246,6 +281,14 @@ export function KeysPage() {
                     <Copy className="h-4 w-4" />
                     Copy public key
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openProviderInstructions(key, "github")}
+                  >
+                    <HelpCircle className="h-4 w-4" />
+                    Add to GitHub
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => openEdit(key)}>
                     <Pencil className="h-4 w-4" />
                     Edit label
@@ -256,7 +299,7 @@ export function KeysPage() {
                   </Button>
                   <Button size="sm" variant="destructive" onClick={() => void deleteKey(key)}>
                     <Trash2 className="h-4 w-4" />
-                    Delete key
+                    Delete
                   </Button>
                 </div>
               </CardContent>
@@ -274,16 +317,20 @@ export function KeysPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label>Label (friendly name)</Label>
+            <FormField
+              label="Label (friendly name)"
+              hint="How this key appears in Gitkey — not the file name on disk."
+            >
               <Input
                 value={form.label}
                 onChange={(e) => void handleLabelChange(e.target.value)}
-                placeholder="github_naranjja"
+                placeholder="github-personal"
               />
-            </div>
-            <div>
-              <Label>Filename</Label>
+            </FormField>
+            <FormField
+              label="Filename"
+              hint="Saved as this name inside ~/.ssh. Avoid spaces."
+            >
               <Input
                 value={form.filename}
                 onChange={(e) => {
@@ -291,13 +338,11 @@ export function KeysPage() {
                   setForm({ ...form, filename: e.target.value });
                 }}
               />
-            </div>
-            <div>
-              <Label>Comment / email</Label>
+            </FormField>
+            <FormField label="Comment / email" hint="Often your GitHub email — embedded in the key file.">
               <Input value={form.comment} onChange={(e) => setForm({ ...form, comment: e.target.value })} />
-            </div>
-            <div>
-              <Label>Algorithm</Label>
+            </FormField>
+            <FormField label="Algorithm" hint="Ed25519 is recommended for most users.">
               <Select
                 value={form.algorithm}
                 onChange={(e) =>
@@ -307,24 +352,24 @@ export function KeysPage() {
                 <option value="ed25519">ed25519 (recommended)</option>
                 <option value="rsa4096">RSA 4096</option>
               </Select>
-            </div>
-            <div>
-              <Label>Target service</Label>
+            </FormField>
+            <FormField label="Target service" hint="Used for setup instructions after creation.">
               <Select value={form.target_service} onChange={(e) => setForm({ ...form, target_service: e.target.value })}>
                 <option value="github">GitHub</option>
                 <option value="gitlab">GitLab</option>
                 <option value="bitbucket">Bitbucket</option>
                 <option value="custom">Server / Custom</option>
               </Select>
-            </div>
-            <div>
-              <Label>Passphrase (optional)</Label>
+            </FormField>
+            <FormField
+              label="Passphrase (optional)"
+              hint="Extra password on the key file. Leave blank for simplicity — you can add one later."
+            >
               <Input type="password" value={form.passphrase} onChange={(e) => setForm({ ...form, passphrase: e.target.value })} />
-            </div>
-            <div>
-              <Label>Confirm passphrase</Label>
+            </FormField>
+            <FormField label="Confirm passphrase">
               <Input type="password" value={form.confirmPassphrase} onChange={(e) => setForm({ ...form, confirmPassphrase: e.target.value })} />
-            </div>
+            </FormField>
             {form.confirm_overwrite ? (
               <p className="text-sm text-amber-700">A file with this name exists. Saving will overwrite it.</p>
             ) : null}
@@ -357,21 +402,55 @@ export function KeysPage() {
       </Dialog>
 
       <Dialog open={!!publicKeyPreview} onOpenChange={() => setPublicKeyPreview(null)}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Public key created</DialogTitle>
-            <DialogDescription>Add this public key to your Git provider.</DialogDescription>
+            <DialogDescription>
+              Copy this public key and add it to your Git provider. Never share the
+              private key.
+            </DialogDescription>
           </DialogHeader>
           <pre className="max-h-48 overflow-auto rounded-lg bg-zinc-950 p-4 text-xs text-zinc-100">
             {publicKeyPreview}
           </pre>
-          <Button
-            onClick={() => {
-              if (publicKeyPreview) void copyToClipboard(publicKeyPreview).then(() => toast.success("Copied"));
-            }}
-          >
-            Copy public key
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={() => {
+                if (publicKeyPreview)
+                  void copyToClipboard(publicKeyPreview).then(() =>
+                    toast.success("Public key copied"),
+                  );
+              }}
+            >
+              <Copy className="h-4 w-4" />
+              Copy public key
+            </Button>
+          </div>
+          <ProviderKeyInstructions provider={instructionsProvider} />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={instructionsOpen} onOpenChange={setInstructionsOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {instructionsKey ? `Set up ${instructionsKey.label}` : "Set up SSH key"}
+            </DialogTitle>
+            <DialogDescription>
+              Follow these steps to register your public key with the Git provider.
+            </DialogDescription>
+          </DialogHeader>
+          {instructionsKey ? (
+            <Button
+              className="w-full"
+              variant="outline"
+              onClick={() => void copyPublicKey(instructionsKey.public_key_path)}
+            >
+              <Copy className="h-4 w-4" />
+              Copy public key for {instructionsKey.label}
+            </Button>
+          ) : null}
+          <ProviderKeyInstructions provider={instructionsProvider} />
         </DialogContent>
       </Dialog>
     </div>

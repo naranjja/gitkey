@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, RefreshCw, RotateCcw } from "lucide-react";
+import { Plus, RefreshCw, RotateCcw, Server } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import type { SshConfigBackup, SshHostEntry, UpsertHostRequest } from "@/types";
@@ -100,8 +100,9 @@ export function SshConfigPage() {
   return (
     <div>
       <PageHeader
+        icon={Server}
         title="SSH Config"
-        description="Manage Git identity aliases in ~/.ssh/config. Backups are created before every change."
+        description="Advanced: view and edit host aliases in ~/.ssh/config. Profiles usually manage this for you automatically."
         action={
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => void load()} disabled={loading}>

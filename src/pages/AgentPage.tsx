@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { RefreshCw, Trash2 } from "lucide-react";
+import { KeyRound, RefreshCw, Shield, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { startSshAgent } from "@/lib/agentActions";
 import type { AgentStatus, SshKey } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge, EmptyState, PageHeader } from "@/components/ui/common";
+import { Badge, EmptyState, InfoCallout, PageHeader } from "@/components/ui/common";
 
 export function AgentPage() {
   const [status, setStatus] = useState<AgentStatus | null>(null);
@@ -73,8 +73,9 @@ export function AgentPage() {
   return (
     <div>
       <PageHeader
+        icon={Shield}
         title="SSH Agent"
-        description="See which keys are loaded and manage the agent without using ssh-add manually."
+        description="The agent is a secure locker for your private keys. Git and SSH ask the agent for your key instead of reading the file directly."
         action={
           <Button variant="outline" onClick={() => void load()} disabled={loading}>
             <RefreshCw className="h-4 w-4" />
@@ -83,10 +84,18 @@ export function AgentPage() {
         }
       />
 
+      <div className="mb-6">
+        <InfoCallout variant="tip" title="Think of it like a keychain">
+          Keys must be <strong>loaded</strong> into the agent before git push or ssh will work. Loading
+          does not copy your key anywhere — it just unlocks it in memory for this session.
+        </InfoCallout>
+      </div>
+
       {status ? (
         <Card className="mb-6">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-sky-600" />
               Agent status
               <Badge variant={status.running ? "success" : "warning"}>
                 {status.running ? "Running" : "Stopped"}
@@ -94,9 +103,10 @@ export function AgentPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
-            <p>{status.message}</p>
+            <p className="text-[var(--color-muted-foreground)]">{status.message}</p>
             {!status.running ? (
-              <Button variant="outline" onClick={() => void startWindowsAgent()}>
+              <Button onClick={() => void startWindowsAgent()}>
+                <Shield className="h-4 w-4" />
                 Start SSH agent
               </Button>
             ) : null}
@@ -106,7 +116,7 @@ export function AgentPage() {
                 <div className="space-y-2">
                   {status.loaded_keys.map((k) => (
                     <div key={k.fingerprint} className="rounded-lg bg-[var(--color-muted)] p-3">
-                      <div>{k.key_type}</div>
+                      <div className="font-medium">{k.key_type}</div>
                       <div className="text-[var(--color-muted-foreground)]">{k.fingerprint}</div>
                       <div className="text-[var(--color-muted-foreground)]">{k.comment}</div>
                     </div>
@@ -119,19 +129,24 @@ export function AgentPage() {
               </div>
             ) : (
               <EmptyState
+                icon={Upload}
                 title="No keys loaded"
-                description="Load a private key into the agent so Git and SSH can use it."
+                description="Load a private key below so Git and SSH can use it. If you just created a key, start from Get started or click Load key on a profile."
               />
             )}
           </CardContent>
         </Card>
       ) : null}
 
+      <h2 className="mb-3 text-sm font-semibold text-[var(--color-muted-foreground)]">Your keys</h2>
       <div className="grid gap-4">
         {keys.map((key) => (
           <Card key={key.id}>
             <CardHeader className="flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-base">{key.label}</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <KeyRound className="h-4 w-4 text-violet-600" />
+                {key.label}
+              </CardTitle>
               {key.is_loaded_in_agent ? (
                 <Badge variant="success">Loaded</Badge>
               ) : (
@@ -140,6 +155,7 @@ export function AgentPage() {
             </CardHeader>
             <CardContent className="flex gap-2">
               <Button size="sm" onClick={() => void addKey(key.private_key_path)} disabled={key.is_loaded_in_agent}>
+                <Upload className="h-4 w-4" />
                 Load key
               </Button>
               <Button size="sm" variant="outline" onClick={() => void removeKey(key.private_key_path)} disabled={!key.is_loaded_in_agent}>
